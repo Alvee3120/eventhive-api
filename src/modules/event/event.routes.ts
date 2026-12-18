@@ -7,6 +7,7 @@ import { createEventSchema } from "./event.validation";
 const router = Router();
 
 router.get("/", eventController.list);
+router.get("/:id", eventController.getOne);
 router.post(
   "/",
   auth("organizer"),

@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { AppError } from "../../utils/AppError";
 import { parseId } from "../../utils/parseId";
 import { eventService } from "./event.service";
+import { get } from "node:http";
 
 const create = async (req: Request, res: Response) => {
   const user = req.user;
@@ -26,5 +27,13 @@ const list = async (req: Request, res: Response) => {
     data: events,
   });
 };
-
-export const eventController = { create, list };
+const getOne = async (req: Request, res: Response) => {
+  const id = parseId(req.params.id);
+  const event = await eventService.getById(id);
+  res.status(200).json({
+    success: true,
+    message: "Event retrieved successfully",
+    data: event,
+  });
+};
+export const eventController = { create, list, getOne };
