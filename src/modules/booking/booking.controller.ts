@@ -14,4 +14,16 @@ const create = async (req: Request, res: Response) => {
   });
 };
 
-export const bookingController = { create };
+const list = async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw new AppError(401, "Authentication token is required");
+
+  const bookings = await bookingService.listForUser(user.id);
+  res.status(200).json({
+    success: true,
+    message: "Bookings retrieved successfully",
+    data: bookings,
+  });
+};
+
+export const bookingController = { create , list};

@@ -56,7 +56,6 @@ const create = async (attendeeId: number, input: CreateBookingInput) => {
     return result.rows[0];
   } catch (err) {
     await client.query("ROLLBACK");
-    // 22003 = numeric overflow (price * tickets too big for the column)
     if ((err as { code?: string }).code === "22003") {
       throw new AppError(400, "Total price is too large");
     }
@@ -66,4 +65,32 @@ const create = async (attendeeId: number, input: CreateBookingInput) => {
   }
 };
 
-export const bookingService = { create };
+
+const listForUser = async (userId: number) => {
+  const result = await pool.query(
+    `SELECT b.id, b.tickets_booked, b.total_price, b.status, b.created_at,
+            e.id AS event_id, e.title AS event_title,
+            e.date AS event_date, e.location AS event_location
+     FROM bookings b
+     JOIN events e ON e.id = b.event_id
+     WHERE b.attendee_id = $1
+     ORDER BY b.created_at DESC, b.id DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    event: {
+      id: row.event_id,
+      title: row.event_title,
+      date: row.event_date,
+      location: row.event_location,
+    },
+    tickets_booked: row.tickets_booked,
+    total_price: row.total_price,
+    status: row.status,
+    created_at: row.created_at,
+  }));
+};
+
+export const bookingService = { create,listForUser };
