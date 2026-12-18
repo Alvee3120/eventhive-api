@@ -93,4 +93,74 @@ const listForUser = async (userId: number) => {
   }));
 };
 
-export const bookingService = { create,listForUser };
+const cancel = async (bookingId: number, userId: number) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    // 1) read the booking without a lock, only to learn its event and owner
+    const first = await client.query(
+      "SELECT id, event_id, attendee_id FROM bookings WHERE id = $1",
+      [bookingId]
+    );
+    const found = first.rows[0];
+
+    if (!found) {
+      throw new AppError(404, "Booking not found");
+    }
+    if (found.attendee_id !== userId) {
+      throw new AppError(403, "You can only cancel your own bookings");
+    }
+
+    // 2) lock the event first, then the booking.
+    //    The same order is used everywhere, which avoids deadlocks.
+    const eventResult = await client.query(
+      "SELECT id, date FROM events WHERE id = $1 FOR UPDATE",
+      [found.event_id]
+    );
+    const event = eventResult.rows[0];
+
+    const bookingResult = await client.query(
+      "SELECT id, tickets_booked, status FROM bookings WHERE id = $1 FOR UPDATE",
+      [bookingId]
+    );
+    const booking = bookingResult.rows[0];
+
+    if (!event || !booking) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    // rule 2: already cancelled
+    if (booking.status === "cancelled") {
+      throw new AppError(409, "Booking is already cancelled");
+    }
+    // rule 3: event already started
+    if (new Date(event.date).getTime() <= Date.now()) {
+      throw new AppError(400, "Cannot cancel a booking after the event has started");
+    }
+
+    // rule 4: cancel the booking and give the seats back
+    const updated = await client.query(
+      `UPDATE bookings SET status = 'cancelled', updated_at = NOW()
+       WHERE id = $1
+       RETURNING ${BOOKING_COLUMNS}`,
+      [bookingId]
+    );
+    await client.query(
+      `UPDATE events
+       SET available_seats = available_seats + $1, updated_at = NOW()
+       WHERE id = $2`,
+      [booking.tickets_booked, found.event_id]
+    );
+
+    await client.query("COMMIT");
+    return updated.rows[0];
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+export const bookingService = { create,listForUser,cancel };

@@ -8,5 +8,6 @@ const router = Router();
 
 router.post("/", auth(), validate(createBookingSchema), bookingController.create);
 router.get("/", auth(), bookingController.list);
+router.patch("/:id/cancel", auth(), bookingController.cancel);
 
 export const bookingRoutes = router;
