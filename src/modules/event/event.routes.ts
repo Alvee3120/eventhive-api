@@ -21,5 +21,5 @@ router.patch(
   validate(updateEventSchema),
   eventController.update
 );
-
+router.delete("/:id", auth(), eventController.remove);
 export const eventRoutes = router;

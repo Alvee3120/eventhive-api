@@ -51,4 +51,17 @@ const update = async (req: Request, res: Response) => {
   });
 };
 
-export const eventController = { create, list, getOne,update };
+const remove = async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw new AppError(401, "Authentication token is required");
+
+  const id = parseId(req.params.id);
+  await eventService.remove(id, user.id);
+  res.status(200).json({
+    success: true,
+    message: "Event deleted successfully",
+    data: null,
+  });
+};
+
+export const eventController = { create, list, getOne,update ,remove};
