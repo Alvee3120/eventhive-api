@@ -73,4 +73,91 @@ const getById = async (id: number) => {
     updated_at: row.updated_at,
   };
 };
-export const eventService = { create, list , getById};
+
+const UPDATABLE_FIELDS = [
+  "title",
+  "description",
+  "category",
+  "date",
+  "location",
+  "total_seats",
+  "price",
+] as const;
+
+const update = async (
+  id: number,
+  userId: number,
+  input: UpdateEventInput
+) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+
+    const found = await client.query(
+      "SELECT id, organizer_id FROM events WHERE id = $1 FOR UPDATE",
+      [id]
+    );
+    const event = found.rows[0];
+
+    if (!event) {
+      throw new AppError(404, "Event not found");
+    }
+    if (event.organizer_id !== userId) {
+      throw new AppError(403, "You can only modify your own events");
+    }
+
+    // build the SET part from the fields that were actually sent
+    const sets: string[] = [];
+    const values: unknown[] = [];
+
+    for (const field of UPDATABLE_FIELDS) {
+      const value = input[field];
+      if (value !== undefined) {
+        values.push(value);
+        sets.push(`${field} = $${values.length}`);
+      }
+    }
+
+    if (input.total_seats !== undefined) {
+      const soldResult = await client.query(
+        `SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold
+         FROM bookings
+         WHERE event_id = $1 AND status = 'confirmed'`,
+        [id]
+      );
+      const sold: number = soldResult.rows[0]?.sold ?? 0;
+      const available = input.total_seats - sold;
+
+      if (available < 0) {
+        throw new AppError(
+          400,
+          "total_seats cannot be lower than the number of tickets already sold"
+        );
+      }
+
+      values.push(available);
+      sets.push(`available_seats = $${values.length}`);
+    }
+
+    sets.push("updated_at = NOW()");
+    values.push(id);
+
+    const result = await client.query(
+      `UPDATE events SET ${sets.join(", ")}
+       WHERE id = $${values.length}
+       RETURNING ${EVENT_COLUMNS}`,
+      values
+    );
+
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+export const eventService = { create, list , getById,update};

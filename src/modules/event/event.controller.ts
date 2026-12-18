@@ -36,4 +36,19 @@ const getOne = async (req: Request, res: Response) => {
     data: event,
   });
 };
-export const eventController = { create, list, getOne };
+
+
+const update = async (req: Request, res: Response) => {
+  const user = req.user;
+  if (!user) throw new AppError(401, "Authentication token is required");
+
+  const id = parseId(req.params.id);
+  const event = await eventService.update(id, user.id, req.body);
+  res.status(200).json({
+    success: true,
+    message: "Event updated successfully",
+    data: event,
+  });
+};
+
+export const eventController = { create, list, getOne,update };
