@@ -2,8 +2,8 @@
 
 Event and ticket booking backend with seat-count inventory and role-based access (attendee / organizer).
 
-**Live URL:** 
-**Interview video:** 
+**Live URL:** [eventhive-api-1urc.onrender.com](https://eventhive-api-1urc.onrender.com/)
+**Interview video:** https://drive.google.com/drive/folders/1AJZLogWIsYZZSkrSqutBa6doXNEITXJm?usp=sharing
 
 ## Tech stack
 Node.js, TypeScript (strict), Express 5, PostgreSQL (`pg`, raw SQL, no ORM), Zod, bcrypt, jsonwebtoken.
