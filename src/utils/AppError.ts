@@ -7,6 +7,6 @@ export class AppError extends Error {
   constructor(statusCode: number, message: string, errors?: FieldError[]) {
     super(message);
     this.statusCode = statusCode;
-    this.errors = errors;
+    this.errors = errors; 
   }
 }
